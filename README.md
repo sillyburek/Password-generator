@@ -1,191 +1,72 @@
-# passgen – Sicherer Passwort-Generator in C
+# 🔐 Password Generator
 
-Ein kleines Konsolenprogramm in C11, das sichere Zufallspasswörter erzeugt.
-Es nutzt den kryptografisch sicheren Zufallsgenerator des Betriebssystems
-statt `rand()` und wählt Zeichen ohne Modulo-Bias aus.
-Bedienen lässt es sich über ein Menü oder über Kommandozeilen-Argumente.
+A simple and secure command-line password generator written in C.
+It uses cryptographically secure random numbers instead of `rand()`,
+so the generated passwords cannot be predicted.
 
-## Funktionen
+## Features
 
-- Passwortlänge von **8 bis 128** Zeichen (Standard: 16)
-- Wählbare Zeichenkategorien: **Großbuchstaben, Kleinbuchstaben, Zahlen, Sonderzeichen**
-- Option **„Ähnliche Zeichen vermeiden“** (`l`, `I`, `1`, `O`, `0`, `o`)
-- **Mehrere Passwörter** auf einmal erzeugen (1–100)
-- Aus **jeder gewählten Kategorie mindestens ein Zeichen**
-- Anzeige der **Passwortstärke** (schwach / mittel / stark) samt Entropie in Bit
-- **Interaktives Menü** oder **Kommandozeilen-Argumente**
-- Ungültige Eingaben (Buchstaben statt Zahlen, falsche Länge, keine Kategorie)
-  werden mit einer verständlichen Meldung abgefangen
-- Passwort-Puffer werden nach der Ausgabe mit Nullen überschrieben
+- Custom password length (8 to 128 characters, default: 16)
+- Choose which characters to include:
+  - Uppercase letters (A–Z)
+  - Lowercase letters (a–z)
+  - Numbers (0–9)
+  - Special characters (!@#$%...)
+- Option to avoid similar-looking characters (l, 1, I, O, 0)
+- Generate multiple passwords at once
+- Guarantees at least one character from every selected category
+- Password strength indicator (weak / medium / strong)
+- Interactive menu or command-line arguments
 
-## Sicherheit
+## Why is it secure?
 
-| Thema | Umsetzung |
-|---|---|
-| Zufallsquelle Windows | `BCryptGenRandom()` mit `BCRYPT_USE_SYSTEM_PREFERRED_RNG` |
-| Zufallsquelle Linux | `getrandom()` |
-| Zufallsquelle macOS / andere Unix | `/dev/urandom` |
-| Modulo-Bias | Rejection Sampling: zu große Zufallswerte werden verworfen und neu gezogen |
-| Pflichtzeichen | erst je ein Zeichen pro Kategorie, Rest zufällig, danach Fisher-Yates-Mischen |
-| Speicher | `secure_zero()` überschreibt den Passwort-Puffer per `volatile` mit Nullen |
+- Uses `getrandom()` / `/dev/urandom` on Linux and macOS
+- Uses `BCryptGenRandom()` on Windows
+- Avoids modulo bias by using rejection sampling
+- Clears password buffers from memory after use
 
-**Passwortstärke:** Die Stärke wird aus der Entropie berechnet:
-`Länge × log2(Anzahl möglicher Zeichen)`.
+## Build
 
-| Entropie | Einstufung |
-|---|---|
-| unter 60 Bit | schwach |
-| 60 bis unter 90 Bit | mittel |
-| ab 90 Bit | stark |
-
-## Projektstruktur
-
-```
-passgen/
-├── src/
-│   ├── main.c         Menü und Kommandozeilen-Argumente
-│   ├── generator.c    Passwort-Logik und Zufallszahlen
-│   └── generator.h    Schnittstelle (Typen und Funktionen)
-├── Makefile
-├── README.md
-└── .gitignore
-```
-
-## Kompilieren
-
-Das Programm braucht nur einen C11-Compiler, keine externen Bibliotheken.
-
-### Linux
-
+**Linux / macOS**
 ```bash
-sudo apt install build-essential      # Debian/Ubuntu, falls gcc fehlt
 make
+```
+
+**Windows (MinGW)**
+```bash
+gcc -Wall -Wextra -std=c11 src/main.c src/generator.c -o passgen.exe -lbcrypt
+```
+
+## Usage
+
+Start the interactive menu:
+```bash
 ./passgen
 ```
 
-Ohne `make`:
-
+Or use command-line arguments:
 ```bash
-gcc -Wall -Wextra -std=c11 -O2 src/main.c src/generator.c -o passgen -lm
+./passgen -l 20 -n 3 --no-symbols
 ```
 
-> Benötigt glibc 2.25 oder neuer (für `getrandom()`). Alle aktuellen Distributionen erfüllen das.
+| Option          | Description                          |
+|-----------------|--------------------------------------|
+| `-l <number>`   | Password length                      |
+| `-n <number>`   | Number of passwords to generate      |
+| `--no-upper`    | Exclude uppercase letters            |
+| `--no-lower`    | Exclude lowercase letters            |
+| `--no-digits`   | Exclude numbers                      |
+| `--no-symbols`  | Exclude special characters           |
+| `--no-similar`  | Avoid similar-looking characters     |
 
-### macOS
-
-```bash
-xcode-select --install                # einmalig: Compiler und make installieren
-make
-./passgen
-```
-
-(Unter macOS ist `gcc` ein Alias für `clang`. Das funktioniert genauso.)
-
-### Windows (MinGW-w64 / MSYS2)
-
-1. [MSYS2](https://www.msys2.org/) installieren und im Terminal **„MSYS2 UCRT64“** ausführen:
-   ```bash
-   pacman -S mingw-w64-ucrt-x86_64-gcc make
-   ```
-2. Im Projektordner:
-   ```bash
-   make
-   ./passgen.exe
-   ```
-
-Ohne `make` (z. B. in PowerShell, wenn `gcc` im PATH ist):
-
-```powershell
-gcc -Wall -Wextra -std=c11 -O2 src/main.c src/generator.c -o passgen.exe -lbcrypt
-.\passgen.exe
-```
-
-Mit Visual Studio (Developer Command Prompt):
-
-```bat
-cl /W4 /std:c11 /utf-8 src\main.c src\generator.c bcrypt.lib /Fe:passgen.exe
-```
-
-> `make clean` nutzt unter Windows den Befehl `del`. In der MSYS2-Shell stattdessen
-> `make clean RM="rm -f"` verwenden.
-
-## Bedienung
-
-### Kommandozeile
+## Example Output
 
 ```
-passgen [Optionen]
-
-  -l, --length N      Passwortlänge (8-128, Standard: 16)
-  -n, --count N       Anzahl der Passwörter (1-100, Standard: 1)
-      --no-upper      keine Großbuchstaben
-      --no-lower      keine Kleinbuchstaben
-      --no-digits     keine Zahlen
-      --no-symbols    keine Sonderzeichen
-  -s, --avoid-similar ähnliche Zeichen vermeiden (l, I, 1, O, 0, o)
-  -q, --quiet         nur die Passwörter ausgeben (ohne Stärke)
-  -h, --help          Hilfe anzeigen
+Password 1: k7#Qm2!vXp9@Lz4R   [strong]
+Password 2: Tq8$wN3&hY6^bF1e   [strong]
+Password 3: Rx5%jK9*cV2!mW7s   [strong]
 ```
 
-Der Exit-Code ist `0` bei Erfolg, `1` bei einem Fehler der Zufallsquelle
-und `2` bei ungültigen Argumenten.
+## License
 
-### Beispielausgaben
-
-*(Die Passwörter sind natürlich bei jedem Aufruf anders.)*
-
-```
-$ ./passgen -l 20 -n 3 --no-symbols
-  1) q7RkT2mXa9VbLw4nZc8E
-  2) Hd3sYp6JtN0uWg5KfA1r
-  3) b8MzQe2vXk7GhR4yTn9C
-
-Stärke: stark (ca. 119 Bit Entropie)
-```
-
-```
-$ ./passgen -l 8 --no-upper --no-digits --no-symbols
-xkqmtrbe
-
-Stärke: schwach (ca. 38 Bit Entropie)
-```
-
-```
-$ ./passgen -l abc
-Fehler: 'abc' ist keine gültige Zahl (Länge).
-
-$ ./passgen -l 5
-Fehler: Länge muss zwischen 8 und 128 liegen (eingegeben: 5).
-
-$ ./passgen --no-upper --no-lower --no-digits --no-symbols
-Fehler: Es muss mindestens eine Zeichenkategorie ausgewählt sein.
-```
-
-### Interaktives Menü
-
-Ohne Argumente startet das Menü:
-
-```
-========== Passwort-Generator ==========
-  Länge: 16   |   Anzahl: 1
-----------------------------------------
-  1) Passwort(e) erzeugen
-  2) Länge ändern
-  3) Anzahl ändern
-  4) Großbuchstaben            [an]
-  5) Kleinbuchstaben           [an]
-  6) Zahlen                    [an]
-  7) Sonderzeichen             [an]
-  8) Ähnliche Zeichen vermeiden [aus]
-  0) Beenden
-========================================
-Auswahl: 1
-
-k#8Tq;Vm2@xR7d!Z
-
-Stärke: stark (ca. 104 Bit Entropie)
-```
-
-## Lizenz
-
-Frei verwendbar, z. B. unter der MIT-Lizenz (beim Anlegen auf GitHub auswählbar).
+This project is licensed under the MIT License.
